@@ -1,42 +1,104 @@
 # Todo API
 
-RESTful API Server ของแอป Todo List ทำด้วย AdonisJS 5 เก็บข้อมูลใน MariaDB / PostgreSQL
+RESTful API Server ของแอป Todo List ทำด้วย AdonisJS 5 เก็บข้อมูลใน PostgreSQL 16 ที่รันผ่าน Docker
 
 ## Tech Stack
 
-- AdonisJS 5 + TypeScript
-- Lucid ORM
-- ฐานข้อมูล: _(MariaDB / PostgreSQL)_
+| ส่วน | เทคโนโลยี |
+|---|---|
+| Framework | AdonisJS 5 (`@adonisjs/core` 5.9) พร้อม TypeScript 4.9 |
+| ORM | Lucid (`@adonisjs/lucid` 18) |
+| ตรวจสอบข้อมูล | `@adonisjs/validator` 12 ใช้ api reporter เพื่อให้ตอบเป็น JSON |
+| ฐานข้อมูล | PostgreSQL 16 ผ่าน Docker Compose (driver `pg`) |
+| ทดสอบ API | Postman collection และ newman |
 
-## API Endpoints
+## ความต้องการของระบบ
 
-| Method | Path | คำอธิบาย |
-|---|---|---|
-| `GET` | `/todos` | ดึงรายการ todo ทั้งหมด |
-| `GET` | `/todos/:id` | ดึงรายการเดียว |
-| `POST` | `/todos` | สร้างรายการใหม่ |
-| `PATCH` | `/todos/:id` | แก้ไขข้อความหรือสถานะเสร็จ |
-| `DELETE` | `/todos/:id` | ลบรายการ |
-
-## Data Model: `todos`
-
-| คอลัมน์ | ชนิด | คำอธิบาย |
-|---|---|---|
-| `id` | integer, PK | |
-| `title` | string | ข้อความของรายการ |
-| `is_completed` | boolean | เสร็จแล้วหรือยัง (ค่าเริ่มต้น `false`) |
-| `created_at` | timestamp | |
-| `updated_at` | timestamp | |
+| รายการ | รายละเอียด |
+|---|---|
+| Node.js | v20 ขึ้นไป (พัฒนาและทดสอบบน v24) |
+| Docker | Docker Desktop หรือ Docker Engine ที่มีคำสั่ง `docker compose` |
+| พอร์ต | API ใช้ 3333, PostgreSQL ใช้ 5432, ส่วนหน้าเว็บ (Vite) ใช้ 5173 |
 
 ## การติดตั้งและรัน
 
+เริ่มฐานข้อมูลก่อน แล้วติดตั้งแพ็กเกจ ตั้งค่า environment สร้าง APP_KEY รัน migration และเปิดเซิร์ฟเวอร์ตามลำดับนี้
+
 ```bash
+docker compose up -d
 npm install
-cp .env.example .env   # ตั้งค่าการเชื่อมต่อฐานข้อมูล
+cp .env.example .env
+node ace generate:key
 node ace migration:run
 npm run dev
 ```
 
+คำสั่ง `node ace generate:key` จะพิมพ์ค่า APP_KEY ออกมา ให้นำไปใส่ในบรรทัด `APP_KEY=` ของไฟล์ `.env` ค่าการเชื่อมต่อฐานข้อมูลใน `.env.example` ตรงกับ `docker-compose.yml` อยู่แล้ว (ผู้ใช้ `todo` รหัสผ่าน `todo_dev_pw` ฐานข้อมูล `todo_db` สำหรับเครื่องพัฒนาเท่านั้น)
+
+เมื่อเปิดแล้ว API จะอยู่ที่ `http://localhost:3333` ถ้าต้องการข้อมูลตัวอย่างภาษาไทย ให้รัน seeder ตามต้องการเท่านั้น
+
+```bash
+node ace db:seed
+```
+
+หากพอร์ต 5432 ถูกใช้อยู่บนเครื่อง ให้เปลี่ยนการ map พอร์ตใน `docker-compose.yml` เป็น `5433:5432` และแก้ `PG_PORT` ใน `.env` ให้ตรงกัน
+
+## หมายเหตุเรื่อง Node 24
+
+ตัวสร้างโปรเจกต์ `create-adonis-ts-app` ติดตั้งแพ็กเกจเองไม่สำเร็จบน Node 24 บน Windows เพราะ Node ห้ามเรียกไฟล์ `.cmd` โดยตรง จึงสร้างโครงโปรเจกต์ด้วยตัวสร้างนั้น แล้วติดตั้งแพ็กเกจและรัน `node ace configure @adonisjs/core` ด้วยมือ ส่วน Lucid ตั้งค่าไฟล์ `config/database.ts` เองเพราะ `node ace configure @adonisjs/lucid` ต้องใช้โหมดโต้ตอบ นอกจากนี้ได้ปักเวอร์ชัน `@types/node` เป็น 20 เพราะรุ่นใหม่กว่าใช้ไวยากรณ์ที่ TypeScript 4.9 อ่านไม่ได้ เมื่อรันแล้วไม่พบปัญหาอื่นบน Node 24
+
+## API Endpoints
+
+JSON ใช้ชื่อฟิลด์แบบ snake_case ทุก endpoint ไม่ต้องยืนยันตัวตน
+
+| Method | Path | สำเร็จ | ข้อผิดพลาด | คำอธิบาย |
+|---|---|---|---|---|
+| `GET` | `/todos` | 200 | | ดึงรายการทั้งหมด เรียงตาม `created_at` แล้วตาม `id` |
+| `GET` | `/todos/:id` | 200 | 404 | ดึงรายการเดียว |
+| `POST` | `/todos` | 201 | 422 | สร้างรายการใหม่ แล้วตอบรายการที่สร้าง |
+| `PATCH` | `/todos/:id` | 200 | 404, 422 | แก้เฉพาะฟิลด์ที่ส่งมา แล้วตอบรายการที่แก้ |
+| `DELETE` | `/todos/:id` | 204 | 404 | ลบรายการเดียว |
+| `DELETE` | `/todos/completed` | 204 | | ลบทุกรายการที่ `is_completed` เป็น true |
+
+กรณี 404 จะตอบ `{"message":"Todo not found"}` กรณี 422 จะตอบ `{"errors":[{"field","rule","message"}]}` ฟิลด์ที่ไม่รู้จักจะถูกละเว้นโดยไม่แจ้งข้อผิดพลาด
+
+## Data Model: `todos`
+
+| คอลัมน์ | ชนิด | กฎการตรวจสอบ |
+|---|---|---|
+| `id` | integer, PK | สร้างอัตโนมัติ |
+| `title` | string(200), not null | ตัดช่องว่างหัวท้าย ยาว 1 ถึง 200 ตัวอักษร จำเป็นตอนสร้าง |
+| `is_completed` | boolean | ค่าเริ่มต้น `false` |
+| `priority` | enum | `low`, `normal` หรือ `high` ค่าเริ่มต้น `normal` |
+| `due_date` | date, null ได้ | รูปแบบ `YYYY-MM-DD` หรือ null ไม่มีเวลาและไม่เลื่อนวันตามโซนเวลา |
+| `notes` | text, null ได้ | ยาวไม่เกิน 2000 ตัวอักษร หรือ null |
+| `created_at` | timestamp | |
+| `updated_at` | timestamp | |
+
+## CORS
+
+อนุญาต origin `http://localhost:5173` และ `http://127.0.0.1:5173` ด้วย method GET, POST, PATCH, DELETE และ OPTIONS ตั้งค่าที่ `config/cors.ts`
+
 ## การทดสอบด้วย Postman
 
-Collection อยู่ที่ `postman/` _(จะเพิ่มภายหลัง)_ นำเข้าใน Postman แล้วรันได้เลย
+ไฟล์อยู่ในโฟลเดอร์ `postman/` ประกอบด้วย `todo-api.postman_collection.json` (รูปแบบ v2.1 มีตัวแปร `baseUrl`) และ `local.postman_environment.json` ทุกคำขอมี `pm.test` ตรวจรหัสสถานะและรูปแบบข้อมูล รวมเคส 404, 422, การไม่เลื่อนของ `due_date` และการลบรายการที่เสร็จแล้ว คำขอส่งต่อ id กันผ่านตัวแปรของ collection จึงต้องรันตามลำดับ
+
+ใน Postman ให้ทำตามนี้ ก่อนอื่นต้องเปิด API และฐานข้อมูลไว้
+
+| ขั้นตอน | วิธีทำ |
+|---|---|
+| 1 | เลือก Import แล้วเลือกไฟล์ collection และไฟล์ environment ทั้งสองไฟล์ |
+| 2 | เลือก environment ชื่อ `todo-api local` ที่มุมขวาบน |
+| 3 | คลิกขวาที่ collection `todo-api` เลือก Run collection แล้วกด Run |
+
+ด้วย newman รันจากโฟลเดอร์ `todo-api` ได้เลยโดยไม่ต้องติดตั้งไว้ก่อน
+
+```bash
+npx newman run postman/todo-api.postman_collection.json -e postman/local.postman_environment.json
+```
+
+ผลล่าสุด: 21 คำขอ ตรวจสอบ 51 รายการ ผ่านทั้งหมด ไม่มีรายการที่ล้มเหลว
+
+## ภาพหลักฐานการทำงาน
+
+_(ภาพหน้าจอจะเพิ่มภายหลัง ไฟล์อยู่ที่ `docs/screenshots/api/` ของโปรเจกต์)_
