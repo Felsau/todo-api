@@ -19,9 +19,32 @@ const updateSchema = schema.create({
   notes: schema.string.nullableAndOptional({}, [rules.maxLength(2000)]),
 })
 
-/** The "api" reporter makes failures JSON: {"errors":[{"rule","field","message"}]} (HTTP 422) */
-export const validateCreate = (ctx: HttpContextContract) =>
-  ctx.request.validate({ schema: createSchema, reporter: validator.reporters.api })
+/**
+ * The validator treats a whitespace-only title as "present" and trims it to nothing afterwards,
+ * so trim up front: "   " then becomes "" which fails as a missing/empty title.
+ */
+const trimTitle = (ctx: HttpContextContract) => {
+  const body = ctx.request.body()
+  if (typeof body.title === 'string') ctx.request.updateBody({ ...body, title: body.title.trim() })
+}
 
-export const validateUpdate = (ctx: HttpContextContract) =>
-  ctx.request.validate({ schema: updateSchema, reporter: validator.reporters.api })
+/** The "api" reporter makes failures JSON: {"errors":[{"rule","field","message"}]} (HTTP 422) */
+export const validateCreate = (ctx: HttpContextContract) => {
+  trimTitle(ctx)
+  return ctx.request.validate({ schema: createSchema, reporter: validator.reporters.api })
+}
+
+export const validateUpdate = async (ctx: HttpContextContract) => {
+  trimTitle(ctx)
+  const body = ctx.request.body()
+  if ('title' in body && (body.title === null || body.title === '')) {
+    // An optional field that is sent but empty/null must fail, not be silently skipped:
+    // validate against an empty payload so the standard "required" error is produced.
+    await validator.validate({
+      schema: schema.create({ title: schema.string() }),
+      data: {},
+      reporter: validator.reporters.api,
+    })
+  }
+  return ctx.request.validate({ schema: updateSchema, reporter: validator.reporters.api })
+}
