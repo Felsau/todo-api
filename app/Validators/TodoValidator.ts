@@ -19,13 +19,20 @@ const updateSchema = schema.create({
   notes: schema.string.nullableAndOptional({}, [rules.maxLength(2000)]),
 })
 
+/** Spaces plus invisible format characters: zero width space, joiners, word joiner, BOM. */
+const INVISIBLE = /[\s\u200B-\u200D\u2060\uFEFF]/g
+
 /**
  * The validator treats a whitespace-only title as "present" and trims it to nothing afterwards,
  * so trim up front: "   " then becomes "" which fails as a missing/empty title.
+ * A title made only of invisible characters (for example a zero width space) counts as empty too.
  */
 const trimTitle = (ctx: HttpContextContract) => {
   const body = ctx.request.body()
-  if (typeof body.title === 'string') ctx.request.updateBody({ ...body, title: body.title.trim() })
+  if (typeof body.title === 'string') {
+    const title = body.title.trim()
+    ctx.request.updateBody({ ...body, title: title.replace(INVISIBLE, '') === '' ? '' : title })
+  }
 }
 
 /** The "api" reporter makes failures JSON: {"errors":[{"rule","field","message"}]} (HTTP 422) */

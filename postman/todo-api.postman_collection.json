@@ -510,6 +510,53 @@
       }
     },
     {
+      "name": "11b Create with an invisible-only title (422)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 422', function () { pm.response.to.have.status(422); });",
+              "pm.test('Body has errors[] with field, rule and message', function () {",
+              "  const b = pm.response.json();",
+              "  pm.expect(b.errors).to.be.an('array').that.is.not.empty;",
+              "  b.errors.forEach(function (e) { pm.expect(e).to.include.all.keys('field', 'rule', 'message'); });",
+              "  pm.expect(b.errors.map(function (e) { return e.field; })).to.include('title');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"\\u200B \\u200B\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/todos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos"
+          ]
+        }
+      }
+    },
+    {
       "name": "12 Create with bad priority, date and boolean (422)",
       "event": [
         {
