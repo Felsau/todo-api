@@ -1,0 +1,920 @@
+{
+  "info": {
+    "name": "todo-api",
+    "description": "Todo API (AdonisJS 5). Run the requests in order: they chain through the collection variables todoId and secondId.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Create todo (201, due_date round-trip)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+              "pm.test('Body has the todo shape', function () {",
+              "  const t = pm.response.json();",
+              "  pm.expect(t).to.include.all.keys('id', 'title', 'is_completed', 'priority', 'due_date', 'notes', 'created_at', 'updated_at');",
+              "  pm.expect(t.id).to.be.a('number');",
+              "  pm.expect(t.title).to.be.a('string');",
+              "  pm.expect(t.is_completed).to.be.a('boolean');",
+              "  pm.expect(['low', 'normal', 'high']).to.include(t.priority);",
+              "});",
+              "pm.test('Title trimmed, fields stored, unknown field ignored', function () {",
+              "  const t = pm.response.json();",
+              "  pm.expect(t.title).to.eql('Buy milk');",
+              "  pm.expect(t.priority).to.eql('high');",
+              "  pm.expect(t.is_completed).to.eql(false);",
+              "  pm.expect(t.notes).to.eql('two boxes');",
+              "  pm.expect(t).to.not.have.property('ignored_field');",
+              "});",
+              "pm.test('due_date is unchanged (2026-11-28)', function () { pm.expect(pm.response.json().due_date).to.eql('2026-11-28'); });",
+              "pm.collectionVariables.set('todoId', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"  Buy milk  \",\n  \"priority\": \"high\",\n  \"due_date\": \"2026-11-28\",\n  \"notes\": \"two boxes\",\n  \"ignored_field\": \"x\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/todos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "02 Create todo with defaults (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+              "pm.test('Body has the todo shape', function () {",
+              "  const t = pm.response.json();",
+              "  pm.expect(t).to.include.all.keys('id', 'title', 'is_completed', 'priority', 'due_date', 'notes', 'created_at', 'updated_at');",
+              "  pm.expect(t.id).to.be.a('number');",
+              "  pm.expect(t.title).to.be.a('string');",
+              "  pm.expect(t.is_completed).to.be.a('boolean');",
+              "  pm.expect(['low', 'normal', 'high']).to.include(t.priority);",
+              "});",
+              "pm.test('Defaults applied', function () {",
+              "  const t = pm.response.json();",
+              "  pm.expect(t.priority).to.eql('normal');",
+              "  pm.expect(t.is_completed).to.eql(false);",
+              "  pm.expect(t.due_date).to.eql(null);",
+              "  pm.expect(t.notes).to.eql(null);",
+              "});",
+              "pm.collectionVariables.set('secondId', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Defaults only\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/todos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "03 List todos (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Body is an array containing the created todos', function () {",
+              "  const list = pm.response.json();",
+              "  pm.expect(list).to.be.an('array');",
+              "  const ids = list.map(function (t) { return t.id; });",
+              "  pm.expect(ids).to.include(Number(pm.collectionVariables.get('todoId')));",
+              "  pm.expect(ids).to.include(Number(pm.collectionVariables.get('secondId')));",
+              "});",
+              "pm.test('Ordered by created_at asc, then id', function () {",
+              "  const list = pm.response.json();",
+              "  for (let i = 1; i < list.length; i++) {",
+              "    const a = new Date(list[i - 1].created_at).getTime(), b = new Date(list[i].created_at).getTime();",
+              "    pm.expect(a <= b).to.eql(true);",
+              "    if (a === b) pm.expect(list[i - 1].id < list[i].id).to.eql(true);",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/todos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "04 Get one todo (200, due_date unchanged)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Body has the todo shape', function () {",
+              "  const t = pm.response.json();",
+              "  pm.expect(t).to.include.all.keys('id', 'title', 'is_completed', 'priority', 'due_date', 'notes', 'created_at', 'updated_at');",
+              "  pm.expect(t.id).to.be.a('number');",
+              "  pm.expect(t.title).to.be.a('string');",
+              "  pm.expect(t.is_completed).to.be.a('boolean');",
+              "  pm.expect(['low', 'normal', 'high']).to.include(t.priority);",
+              "});",
+              "pm.test('id matches and due_date is unchanged', function () {",
+              "  const t = pm.response.json();",
+              "  pm.expect(t.id).to.eql(Number(pm.collectionVariables.get('todoId')));",
+              "  pm.expect(t.due_date).to.eql('2026-11-28');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/todos/{{todoId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos",
+            "{{todoId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "05 Patch todo: complete and retitle (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Body has the todo shape', function () {",
+              "  const t = pm.response.json();",
+              "  pm.expect(t).to.include.all.keys('id', 'title', 'is_completed', 'priority', 'due_date', 'notes', 'created_at', 'updated_at');",
+              "  pm.expect(t.id).to.be.a('number');",
+              "  pm.expect(t.title).to.be.a('string');",
+              "  pm.expect(t.is_completed).to.be.a('boolean');",
+              "  pm.expect(['low', 'normal', 'high']).to.include(t.priority);",
+              "});",
+              "pm.test('Patched fields changed, others kept', function () {",
+              "  const t = pm.response.json();",
+              "  pm.expect(t.is_completed).to.eql(true);",
+              "  pm.expect(t.title).to.eql('Buy oat milk');",
+              "  pm.expect(t.priority).to.eql('high');",
+              "  pm.expect(t.due_date).to.eql('2026-11-28');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"is_completed\": true,\n  \"title\": \"Buy oat milk\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/todos/{{todoId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos",
+            "{{todoId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "06 Patch due_date and clear notes (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('due_date round-trips without a timezone shift', function () {",
+              "  const t = pm.response.json();",
+              "  pm.expect(t.due_date).to.eql('2026-12-31');",
+              "  pm.expect(t.priority).to.eql('low');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"due_date\": \"2026-12-31\",\n  \"notes\": \"x\",\n  \"priority\": \"low\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/todos/{{secondId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos",
+            "{{secondId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "07 Patch due_date and notes to null (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('due_date and notes are null', function () {",
+              "  const t = pm.response.json();",
+              "  pm.expect(t.due_date).to.eql(null);",
+              "  pm.expect(t.notes).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"due_date\": null,\n  \"notes\": null\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/todos/{{secondId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos",
+            "{{secondId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "08 Get missing todo (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+              "pm.test('Body is {\"message\":\"Todo not found\"}', function () {",
+              "  pm.expect(pm.response.json()).to.eql({ message: 'Todo not found' });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/todos/999999999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos",
+            "999999999"
+          ]
+        }
+      }
+    },
+    {
+      "name": "09 Patch missing todo (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+              "pm.test('Body is {\"message\":\"Todo not found\"}', function () {",
+              "  pm.expect(pm.response.json()).to.eql({ message: 'Todo not found' });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"is_completed\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/todos/999999999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos",
+            "999999999"
+          ]
+        }
+      }
+    },
+    {
+      "name": "10 Delete missing todo (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+              "pm.test('Body is {\"message\":\"Todo not found\"}', function () {",
+              "  pm.expect(pm.response.json()).to.eql({ message: 'Todo not found' });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/todos/999999999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos",
+            "999999999"
+          ]
+        }
+      }
+    },
+    {
+      "name": "11 Create with blank title (422)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 422', function () { pm.response.to.have.status(422); });",
+              "pm.test('Body has errors[] with field, rule and message', function () {",
+              "  const b = pm.response.json();",
+              "  pm.expect(b.errors).to.be.an('array').that.is.not.empty;",
+              "  b.errors.forEach(function (e) { pm.expect(e).to.include.all.keys('field', 'rule', 'message'); });",
+              "  pm.expect(b.errors.map(function (e) { return e.field; })).to.include('title');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"   \"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/todos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "12 Create with bad priority, date and boolean (422)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 422', function () { pm.response.to.have.status(422); });",
+              "pm.test('Body has errors[] with field, rule and message', function () {",
+              "  const b = pm.response.json();",
+              "  pm.expect(b.errors).to.be.an('array').that.is.not.empty;",
+              "  b.errors.forEach(function (e) { pm.expect(e).to.include.all.keys('field', 'rule', 'message'); });",
+              "  pm.expect(b.errors.map(function (e) { return e.field; })).to.include('priority');",
+              "});",
+              "pm.test('Reports due_date and is_completed too', function () {",
+              "  const fields = pm.response.json().errors.map(function (e) { return e.field; });",
+              "  pm.expect(fields).to.include.members(['due_date', 'is_completed']);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"x\",\n  \"priority\": \"urgent\",\n  \"due_date\": \"28/11/2026\",\n  \"is_completed\": \"maybe\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/todos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "13 Create with title over 200 chars (422)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 422', function () { pm.response.to.have.status(422); });",
+              "pm.test('Body has errors[] with field, rule and message', function () {",
+              "  const b = pm.response.json();",
+              "  pm.expect(b.errors).to.be.an('array').that.is.not.empty;",
+              "  b.errors.forEach(function (e) { pm.expect(e).to.include.all.keys('field', 'rule', 'message'); });",
+              "  pm.expect(b.errors.map(function (e) { return e.field; })).to.include('title');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/todos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "14 Patch with bad priority (422)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 422', function () { pm.response.to.have.status(422); });",
+              "pm.test('Body has errors[] with field, rule and message', function () {",
+              "  const b = pm.response.json();",
+              "  pm.expect(b.errors).to.be.an('array').that.is.not.empty;",
+              "  b.errors.forEach(function (e) { pm.expect(e).to.include.all.keys('field', 'rule', 'message'); });",
+              "  pm.expect(b.errors.map(function (e) { return e.field; })).to.include('priority');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"priority\": \"zzz\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/todos/{{todoId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos",
+            "{{todoId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "15 Patch with notes over 2000 chars (422)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 422', function () { pm.response.to.have.status(422); });",
+              "pm.test('Body has errors[] with field, rule and message', function () {",
+              "  const b = pm.response.json();",
+              "  pm.expect(b.errors).to.be.an('array').that.is.not.empty;",
+              "  b.errors.forEach(function (e) { pm.expect(e).to.include.all.keys('field', 'rule', 'message'); });",
+              "  pm.expect(b.errors.map(function (e) { return e.field; })).to.include('notes');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"notes\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/todos/{{todoId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos",
+            "{{todoId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "16 Delete completed todos (204)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 204', function () { pm.response.to.have.status(204); });",
+              "pm.test('Body is empty', function () { pm.expect(pm.response.text()).to.eql(''); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/todos/completed",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos",
+            "completed"
+          ]
+        }
+      }
+    },
+    {
+      "name": "17 Completed todo is gone (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+              "pm.test('Body is {\"message\":\"Todo not found\"}', function () {",
+              "  pm.expect(pm.response.json()).to.eql({ message: 'Todo not found' });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/todos/{{todoId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos",
+            "{{todoId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "18 No completed todos remain in the list (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('No completed todo remains after DELETE /todos/completed', function () {",
+              "  pm.response.json().forEach(function (t) { pm.expect(t.is_completed).to.eql(false); });",
+              "});",
+              "pm.test('The uncompleted todo survived', function () {",
+              "  const ids = pm.response.json().map(function (t) { return t.id; });",
+              "  pm.expect(ids).to.include(Number(pm.collectionVariables.get('secondId')));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/todos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "19 Delete one todo (204)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 204', function () { pm.response.to.have.status(204); });",
+              "pm.test('Body is empty', function () { pm.expect(pm.response.text()).to.eql(''); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/todos/{{secondId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos",
+            "{{secondId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "20 Deleted todo is gone (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+              "pm.test('Body is {\"message\":\"Todo not found\"}', function () {",
+              "  pm.expect(pm.response.json()).to.eql({ message: 'Todo not found' });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/todos/{{secondId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos",
+            "{{secondId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "21 CORS preflight from the Vite origin (204)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 204', function () { pm.response.to.have.status(204); });",
+              "pm.test('Allows http://localhost:5173', function () {",
+              "  pm.expect(pm.response.headers.get('Access-Control-Allow-Origin')).to.eql('http://localhost:5173');",
+              "});",
+              "pm.test('Allows PATCH and DELETE', function () {",
+              "  const m = pm.response.headers.get('Access-Control-Allow-Methods');",
+              "  pm.expect(m).to.include('PATCH');",
+              "  pm.expect(m).to.include('DELETE');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "OPTIONS",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "http://localhost:5173"
+          },
+          {
+            "key": "Access-Control-Request-Method",
+            "value": "PATCH"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/todos/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "todos",
+            "1"
+          ]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3333"
+    },
+    {
+      "key": "todoId",
+      "value": ""
+    },
+    {
+      "key": "secondId",
+      "value": ""
+    }
+  ]
+}
