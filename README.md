@@ -101,4 +101,26 @@ npx newman run postman/todo-api.postman_collection.json -e postman/local.postman
 
 ## ภาพหลักฐานการทำงาน
 
-_(ภาพหน้าจอจะเพิ่มภายหลัง ไฟล์อยู่ที่ `docs/screenshots/api/` ของโปรเจกต์)_
+ฐานข้อมูล PostgreSQL รันใน Docker
+
+![docker compose up](docs/screenshots/02-docker-up.png)
+
+สร้างตาราง todos ด้วย migration
+
+![migration](docs/screenshots/03-migration.png)
+
+ทดสอบ CRUD ครบทุก endpoint ด้วย curl
+
+![curl CRUD](docs/screenshots/04-curl-crud.png)
+
+กรณีไม่พบข้อมูล (404) และข้อมูลไม่ผ่านการตรวจ (422)
+
+![curl errors](docs/screenshots/05-curl-errors.png)
+
+ผลการรัน Postman collection ด้วย newman ผ่านทั้งหมด
+
+![newman](docs/screenshots/06-newman-2.png)
+
+เปิด GET /todos ผ่านเบราว์เซอร์
+
+![GET /todos](docs/screenshots/07-get-todos-browser.png)
