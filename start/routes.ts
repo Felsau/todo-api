@@ -1,5 +1,8 @@
 import Route from '@ioc:Adonis/Core/Route'
 
+// Liveness probe for the host; does not touch the database
+Route.get('/health', () => ({ status: 'ok' }))
+
 Route.get('/todos', 'TodosController.index')
 Route.post('/todos', 'TodosController.store')
 // Must be registered before '/todos/:id' so "completed" is not read as an id

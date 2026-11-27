@@ -5,6 +5,7 @@
  * file.
  */
 
+import Env from '@ioc:Adonis/Core/Env'
 import type { CorsConfig } from '@ioc:Adonis/Core/Cors'
 
 const corsConfig: CorsConfig = {
@@ -44,7 +45,15 @@ const corsConfig: CorsConfig = {
   |                     one of the above values.
   |
   */
-  origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+  // Extra origins (e.g. the deployed frontend) come from CORS_ORIGINS, comma separated
+  origin: [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    ...(Env.get('CORS_ORIGINS', '') as string)
+      .split(',')
+      .map((o) => o.trim())
+      .filter(Boolean),
+  ],
 
   /*
   |--------------------------------------------------------------------------

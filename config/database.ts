@@ -17,6 +17,8 @@ const databaseConfig: DatabaseConfig = {
         user: Env.get('PG_USER'),
         password: Env.get('PG_PASSWORD', ''),
         database: Env.get('PG_DB_NAME'),
+        // Hosted databases such as Neon require TLS; local Docker does not
+        ssl: Env.get('PG_SSL', false) ? { rejectUnauthorized: true } : false,
       },
       migrations: {
         naturalSort: true,
