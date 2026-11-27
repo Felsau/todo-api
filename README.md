@@ -2,6 +2,8 @@
 
 RESTful API Server ของแอป Todo List ทำด้วย AdonisJS 5 เก็บข้อมูลใน PostgreSQL 16 ที่รันผ่าน Docker
 
+ใช้งานออนไลน์ได้ที่ https://todo-api-g7v9.onrender.com (เช่น https://todo-api-g7v9.onrender.com/todos) ดูรายละเอียดในหัวข้อ Deploy
+
 ## Tech Stack
 
 | ส่วน | เทคโนโลยี |
@@ -77,7 +79,15 @@ JSON ใช้ชื่อฟิลด์แบบ snake_case ทุก endpoint
 
 ## CORS
 
-อนุญาต origin `http://localhost:5173` และ `http://127.0.0.1:5173` ด้วย method GET, POST, PATCH, DELETE และ OPTIONS ตั้งค่าที่ `config/cors.ts`
+อนุญาต origin `http://localhost:5173` และ `http://127.0.0.1:5173` ด้วย method GET, POST, PATCH, DELETE และ OPTIONS ตั้งค่าที่ `config/cors.ts` ถ้าต้องการอนุญาต origin เพิ่ม เช่น หน้าเว็บที่ deploy แล้ว ให้ใส่ใน `CORS_ORIGINS` คั่นด้วยจุลภาค
+
+## Deploy
+
+API รันบน Render (Web Service แพ็กเกจฟรี ภูมิภาคสิงคโปร์) และใช้ PostgreSQL ของ Neon ภูมิภาคสิงคโปร์ เซิร์ฟเวอร์ใช้แพ็กเกจฟรีของ Render ซึ่งจะหลับเมื่อไม่มีคนใช้ 15 นาที การเปิดครั้งแรกหลังจากนั้นจึงอาจช้าราว 1 นาที
+
+คำสั่ง build คือ `npm ci --include=dev && node ace build --production && cd build && npm ci --omit=dev` ต้องใส่ `--include=dev` เพราะ Render ตั้ง `NODE_ENV=production` ตั้งแต่ตอน build ทำให้ `npm ci` ข้ามแพ็กเกจที่ใช้ build ไป ส่วนคำสั่ง start คือ `cd build && node ace migration:run --force && node server.js` เพื่อให้สร้างตารางที่ยังไม่มีก่อนเปิดเซิร์ฟเวอร์ทุกครั้ง และใช้ `/health` เป็น health check ซึ่งไม่แตะฐานข้อมูล
+
+ค่าตั้งบน Render นอกจากใน `.env.example` คือ `NODE_ENV=production`, `ENV_SILENT=true` (ไม่มีไฟล์ .env บนเซิร์ฟเวอร์), `PG_SSL=true` (Neon บังคับใช้ TLS), `CORS_ORIGINS` เป็น URL ของหน้าเว็บ และ `NODE_VERSION=24` ส่วน `PORT` Render กำหนดให้เอง
 
 ## การทดสอบด้วย Postman
 
@@ -124,3 +134,11 @@ npx newman run postman/todo-api.postman_collection.json -e postman/local.postman
 เปิด GET /todos ผ่านเบราว์เซอร์
 
 ![GET /todos](docs/screenshots/07-get-todos-browser.png)
+
+build แบบ production แล้วรันในเครื่องก่อน deploy
+
+![production build](docs/screenshots/08-production-build-smoke.png)
+
+API ที่ deploy บน Render ต่อกับ Neon
+
+![live API](docs/screenshots/09-live-api-render.png)
