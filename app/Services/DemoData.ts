@@ -85,7 +85,7 @@ export const demoTodos = () => {
       notes: 'เทียบราคาอย่างน้อยสองเจ้า',
     },
     {
-      title: 'จองตั๋วกลับบ้านช่วงปีใหม่',
+      title: 'จองตั๋วรถกลับบ้าน',
       priority: 'normal' as const,
       isCompleted: false,
       dueDate: null,
@@ -123,37 +123,54 @@ export const reseedIfEmpty = async (): Promise<boolean> => {
 }
 
 const bangkokDate = (d: DateTime | null | undefined) => d?.setZone('Asia/Bangkok').toISODate() ?? null
+/** Whole days from b to a (a minus b), both as ISO dates. */
+const daysBetween = (a: string, b: string) => Math.round(DateTime.fromISO(a).diff(DateTime.fromISO(b), 'days').days)
+
+/** Demo titles renamed since they were first put on the live list: old title to new title. */
+const RENAMED: Record<string, string> = { 'จองตั๋วกลับบ้านช่วงปีใหม่': 'จองตั๋วรถกลับบ้าน' }
 
 /**
- * Keeps an untouched demo list from drifting into "overdue": when every row is a demo task
- * (nobody added their own), move each demo due date back to its value relative to today.
- * Notes and completion state are left alone. When nobody has ticked or unticked anything either,
- * the done tasks' completion days move too, so "เสร็จ 28 พ.ย." stays in step with the dates.
+ * Keeps an untouched demo list from drifting into "overdue". It acts only when the list is still
+ * exactly the demo moved in time: every row a demo task, same done state as the demo, and every
+ * due date and completion day off by the same number of days. Then all of them move back to their
+ * place relative to today. Anything a person did (added, ticked, moved a date) stops it for good,
+ * so nothing is moved under them (round 7, F2 and F3).
  */
 export const refreshDemoDates = async (): Promise<number> => {
   if (!Env.get('DEMO_RESEED', true)) return 0
   try {
     const fresh = new Map(demoTodos().map((t) => [t.title, t]))
     const rows = await Todo.all()
-    if (rows.length === 0 || rows.some((r) => !fresh.has(r.title))) return 0
-    const untouched = rows.every((r) => fresh.get(r.title)!.isCompleted === r.isCompleted)
+    if (rows.length === 0) return 0
+    for (const row of rows) {
+      const renamed = RENAMED[row.title]
+      if (renamed && fresh.has(renamed)) {
+        row.title = renamed
+        await row.save()
+      }
+    }
+    if (rows.some((r) => !fresh.has(r.title))) return 0
+
+    const shifts = new Set<number>()
+    for (const row of rows) {
+      const demo = fresh.get(row.title)!
+      if (demo.isCompleted !== row.isCompleted) return 0
+      if (!!demo.dueDate !== !!row.dueDate) return 0
+      if (demo.dueDate && row.dueDate) shifts.add(daysBetween(demo.dueDate.toISODate()!, row.dueDate.toISODate()!))
+      const doneAt = 'completedAt' in demo ? demo.completedAt : null
+      const was = bangkokDate(row.completedAt)
+      const now = bangkokDate(doneAt)
+      if (was && now) shifts.add(daysBetween(now, was))
+    }
+    if (shifts.size !== 1 || shifts.has(0)) return 0
+
     let changed = 0
     for (const row of rows) {
       const demo = fresh.get(row.title)!
-      let dirty = false
-      if (demo.dueDate && row.dueDate?.toISODate() !== demo.dueDate.toISODate()) {
-        row.dueDate = demo.dueDate
-        dirty = true
-      }
-      const doneAt = 'completedAt' in demo ? demo.completedAt : null
-      if (untouched && row.isCompleted && doneAt && bangkokDate(row.completedAt) !== bangkokDate(doneAt)) {
-        row.completedAt = doneAt
-        dirty = true
-      }
-      if (dirty) {
-        await row.save()
-        changed++
-      }
+      row.dueDate = demo.dueDate
+      if (row.isCompleted && 'completedAt' in demo && demo.completedAt) row.completedAt = demo.completedAt
+      await row.save()
+      changed++
     }
     return changed
   } catch (error) {
