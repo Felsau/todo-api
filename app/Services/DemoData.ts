@@ -61,3 +61,30 @@ export const reseedIfEmpty = async (): Promise<boolean> => {
     return false
   }
 }
+
+/**
+ * Keeps an untouched demo list from drifting into "overdue": when every row is a demo task
+ * (nobody added their own), move each demo due date back to its value relative to today.
+ * Completion state and notes are left alone. Runs at server start (a wake on Render free tier).
+ */
+export const refreshDemoDates = async (): Promise<number> => {
+  if (!Env.get('DEMO_RESEED', true)) return 0
+  try {
+    const fresh = new Map(demoTodos().map((t) => [t.title, t.dueDate]))
+    const rows = await Todo.all()
+    if (rows.length === 0 || rows.some((r) => !fresh.has(r.title))) return 0
+    let changed = 0
+    for (const row of rows) {
+      const due = fresh.get(row.title) ?? null
+      if (due && row.dueDate?.toISODate() !== due.toISODate()) {
+        row.dueDate = due
+        await row.save()
+        changed++
+      }
+    }
+    return changed
+  } catch (error) {
+    Logger.error({ err: error }, 'demo date refresh failed')
+    return 0
+  }
+}

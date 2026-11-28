@@ -13,10 +13,11 @@ export default class AppProvider {
   }
 
   public async ready () {
-    // App is ready. A server start (including a wake from sleep) restores the demo list if empty.
+    // App is ready. A server start (including a wake from sleep) restores the demo list if empty,
+    // or moves an untouched demo list's due dates back to today so it never drifts into overdue.
     if (this.app.environment === 'web') {
-      const { reseedIfEmpty } = await import('App/Services/DemoData')
-      await reseedIfEmpty()
+      const { reseedIfEmpty, refreshDemoDates } = await import('App/Services/DemoData')
+      if (!(await reseedIfEmpty())) await refreshDemoDates()
     }
   }
 
