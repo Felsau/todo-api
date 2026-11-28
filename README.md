@@ -1,5 +1,11 @@
 # Todo API
 
+| ส่วน | ลิงก์ |
+|---|---|
+| Frontend (Vue 3) | https://github.com/Felsau/todo-frontend |
+| API (AdonisJS 5) | https://github.com/Felsau/todo-api |
+| เว็บจริงสำหรับลองใช้ | https://todo-frontend-xuka.onrender.com |
+
 RESTful API Server ของแอป Todo List ทำด้วย AdonisJS 5 เก็บข้อมูลใน PostgreSQL 16 ที่รันผ่าน Docker
 
 ใช้งานออนไลน์ได้ที่ https://todo-api-g7v9.onrender.com (เช่น https://todo-api-g7v9.onrender.com/todos) ส่วนหน้าเว็บอยู่ที่ https://todo-frontend-xuka.onrender.com ดูรายละเอียดในหัวข้อ Deploy
