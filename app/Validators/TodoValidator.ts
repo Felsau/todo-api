@@ -2,12 +2,15 @@ import { schema, rules, validator } from '@ioc:Adonis/Core/Validator'
 import type { HttpContextContract } from '@ioc:Adonis/Core/HttpContext'
 
 const PRIORITIES = ['low', 'normal', 'high'] as const
+/** 24 hour "HH:mm", 00:00 to 23:59. */
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 
 const createSchema = schema.create({
   title: schema.string({ trim: true }, [rules.minLength(1), rules.maxLength(200)]),
   is_completed: schema.boolean.optional(),
   priority: schema.enum.optional(PRIORITIES),
   due_date: schema.date.nullableAndOptional({ format: 'yyyy-MM-dd' }),
+  due_time: schema.string.nullableAndOptional({ trim: true }, [rules.regex(TIME)]),
   notes: schema.string.nullableAndOptional({}, [rules.maxLength(2000)]),
   // Only for restoring a deleted task exactly (undo). Checked against the clock in validateCreate:
   // `rules.beforeOrEqual(1, 'minute')` meant "at least a minute ago" and rejected fresh undos.
@@ -20,6 +23,7 @@ const updateSchema = schema.create({
   is_completed: schema.boolean.optional(),
   priority: schema.enum.optional(PRIORITIES),
   due_date: schema.date.nullableAndOptional({ format: 'yyyy-MM-dd' }),
+  due_time: schema.string.nullableAndOptional({ trim: true }, [rules.regex(TIME)]),
   notes: schema.string.nullableAndOptional({}, [rules.maxLength(2000)]),
 })
 

@@ -9,6 +9,12 @@ const notFound = (response: HttpContextContract['response']) =>
 
 const MAX_TODOS = 200
 
+/** A time needs a date (also enforced by the database). Same error shape as the validator. */
+const timeNeedsDate = (response: HttpContextContract['response']) =>
+  response.status(422).send({
+    errors: [{ rule: 'requiredWith', field: 'due_time', message: 'ใส่เวลาได้เมื่อมีวันกำหนดส่ง' }],
+  })
+
 const findTodo = (id: string) => (/^\d+$/.test(id) ? Todo.find(Number(id)) : Promise.resolve(null))
 
 export default class TodosController {
@@ -31,12 +37,14 @@ export default class TodosController {
         ],
       })
     }
-    const { title, is_completed, priority, due_date, notes, created_at, completed_at } = await validateCreate(ctx)
+    const { title, is_completed, priority, due_date, due_time, notes, created_at, completed_at } = await validateCreate(ctx)
+    if (due_time && !due_date) return timeNeedsDate(ctx.response)
     const todo = await Todo.create({
       title,
       isCompleted: is_completed,
       priority,
       dueDate: due_date,
+      dueTime: due_time ?? null,
       notes,
       ...(created_at ? { createdAt: created_at } : {}),
       completedAt: is_completed ? completed_at ?? DateTime.now() : null,
@@ -58,6 +66,13 @@ export default class TodosController {
     }
     if (data.priority !== undefined) patch.priority = data.priority
     if (data.due_date !== undefined) patch.dueDate = data.due_date
+    if (data.due_time !== undefined) patch.dueTime = data.due_time
+    // No date left: the time goes with it, unless a time was sent on purpose (then that is an error).
+    const dateAfter = data.due_date !== undefined ? data.due_date : todo.dueDate
+    if (!dateAfter) {
+      if (data.due_time) return timeNeedsDate(ctx.response)
+      patch.dueTime = null
+    }
     if (data.notes !== undefined) patch.notes = data.notes
     todo.merge(patch)
     await todo.save()

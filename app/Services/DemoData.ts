@@ -24,6 +24,7 @@ export const demoTodos = () => {
       priority: 'high' as const,
       isCompleted: false,
       dueDate: today.plus({ days: 2 }),
+      dueTime: '17:00',
       notes: null,
     },
     {
@@ -68,13 +69,15 @@ export const demoTodos = () => {
       priority: 'normal' as const,
       isCompleted: false,
       dueDate: today.plus({ days: 1 }),
-      notes: 'คลินิกใกล้บ้าน 10 โมงเช้า',
+      dueTime: '10:00',
+      notes: 'คลินิกใกล้บ้าน',
     },
     {
       title: 'เตรียมสไลด์ประชุมทีม',
       priority: 'high' as const,
       isCompleted: false,
       dueDate: today.plus({ days: 4 }),
+      dueTime: '09:30',
       notes: 'สรุปยอดเดือนนี้และแผนเดือนหน้า',
     },
     {
@@ -128,6 +131,11 @@ const daysBetween = (a: string, b: string) => Math.round(DateTime.fromISO(a).dif
 
 /** Demo titles renamed since they were first put on the live list: old title to new title. */
 const RENAMED: Record<string, string> = { 'จองตั๋วกลับบ้านช่วงปีใหม่': 'จองตั๋วรถกลับบ้าน' }
+/** Demo notes changed since then (the time moved out of the note into due_time): old to new. */
+const RENOTED: Record<string, string> = { 'คลินิกใกล้บ้าน 10 โมงเช้า': 'คลินิกใกล้บ้าน' }
+const demoTime = (demo: ReturnType<typeof demoTodos>[number]): string | null => ('dueTime' in demo ? demo.dueTime ?? null : null)
+/** "HH:mm" of a stored time ("HH:mm:ss" from PostgreSQL). */
+const hm = (t: string | null | undefined) => (t ? t.slice(0, 5) : null)
 
 /**
  * Keeps an untouched demo list from drifting into "overdue". It acts only when the list is still
@@ -155,6 +163,8 @@ export const refreshDemoDates = async (): Promise<number> => {
     for (const row of rows) {
       const demo = fresh.get(row.title)!
       if (demo.isCompleted !== row.isCompleted) return 0
+      // A time someone set or changed counts as touched; a missing time on an older demo row does not.
+      if (hm(row.dueTime) && hm(row.dueTime) !== demoTime(demo)) return 0
       if (!!demo.dueDate !== !!row.dueDate) return 0
       if (demo.dueDate && row.dueDate) shifts.add(daysBetween(demo.dueDate.toISODate()!, row.dueDate.toISODate()!))
       const doneAt = 'completedAt' in demo ? demo.completedAt : null
@@ -162,15 +172,31 @@ export const refreshDemoDates = async (): Promise<number> => {
       const now = bangkokDate(doneAt)
       if (was && now) shifts.add(daysBetween(now, was))
     }
-    if (shifts.size !== 1 || shifts.has(0)) return 0
+    if (shifts.size > 1) return 0
+    const move = shifts.size === 1 && !shifts.has(0)
 
     let changed = 0
     for (const row of rows) {
       const demo = fresh.get(row.title)!
-      row.dueDate = demo.dueDate
-      if (row.isCompleted && 'completedAt' in demo && demo.completedAt) row.completedAt = demo.completedAt
-      await row.save()
-      changed++
+      let dirty = false
+      // Bring older demo rows up to the current demo (time out of the note into due_time).
+      if (!hm(row.dueTime) && demoTime(demo)) {
+        row.dueTime = demoTime(demo)
+        dirty = true
+      }
+      if (row.notes && RENOTED[row.notes] && demo.notes === RENOTED[row.notes]) {
+        row.notes = RENOTED[row.notes]
+        dirty = true
+      }
+      if (move) {
+        row.dueDate = demo.dueDate
+        if (row.isCompleted && 'completedAt' in demo && demo.completedAt) row.completedAt = demo.completedAt
+        dirty = true
+      }
+      if (dirty) {
+        await row.save()
+        changed++
+      }
     }
     return changed
   } catch (error) {

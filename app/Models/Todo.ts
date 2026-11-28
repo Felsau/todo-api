@@ -19,6 +19,10 @@ export default class Todo extends BaseModel {
   })
   public dueDate: DateTime | null
 
+  /** "HH:mm" in Thai time, or null for any time that day. PostgreSQL returns "HH:mm:ss". */
+  @column({ serialize: (value?: string | null) => (value ? value.slice(0, 5) : null) })
+  public dueTime: string | null
+
   @column()
   public notes: string | null
 
