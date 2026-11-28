@@ -9,9 +9,10 @@ const createSchema = schema.create({
   priority: schema.enum.optional(PRIORITIES),
   due_date: schema.date.nullableAndOptional({ format: 'yyyy-MM-dd' }),
   notes: schema.string.nullableAndOptional({}, [rules.maxLength(2000)]),
-  // Only for restoring a deleted task exactly (undo). Not more than a minute in the future.
-  created_at: schema.date.optional({ format: 'iso' }, [rules.beforeOrEqual(1, 'minute')]),
-  completed_at: schema.date.optional({ format: 'iso' }, [rules.beforeOrEqual(1, 'minute')]),
+  // Only for restoring a deleted task exactly (undo). Checked against the clock in validateCreate:
+  // `rules.beforeOrEqual(1, 'minute')` meant "at least a minute ago" and rejected fresh undos.
+  created_at: schema.date.optional({ format: 'iso' }),
+  completed_at: schema.date.optional({ format: 'iso' }),
 })
 
 const updateSchema = schema.create({
@@ -39,9 +40,26 @@ const trimTitle = (ctx: HttpContextContract) => {
 }
 
 /** The "api" reporter makes failures JSON: {"errors":[{"rule","field","message"}]} (HTTP 422) */
-export const validateCreate = (ctx: HttpContextContract) => {
+export const validateCreate = async (ctx: HttpContextContract) => {
   trimTitle(ctx)
-  return ctx.request.validate({ schema: createSchema, reporter: validator.reporters.api })
+  const payload = await ctx.request.validate({ schema: createSchema, reporter: validator.reporters.api })
+  // Restore times may be any past moment, but not more than a minute ahead of the server clock.
+  const latest = Date.now() + 60_000
+  const future = (['created_at', 'completed_at'] as const).filter(
+    (f) => payload[f] && payload[f]!.toMillis() > latest
+  )
+  if (future.length) {
+    const data = Object.fromEntries(future.map((f) => [f, 'future']))
+    await validator.validate({
+      schema: schema.create(
+        Object.fromEntries(future.map((f) => [f, schema.string({}, [rules.equalTo('past')])]))
+      ),
+      data,
+      messages: Object.fromEntries(future.map((f) => [`${f}.equalTo`, 'เวลาต้องไม่อยู่ในอนาคต'])),
+      reporter: validator.reporters.api,
+    })
+  }
+  return payload
 }
 
 export const validateUpdate = async (ctx: HttpContextContract) => {
