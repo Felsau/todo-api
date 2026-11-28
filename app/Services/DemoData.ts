@@ -36,6 +36,7 @@ export const demoTodos = () => {
       title: 'โทรหาคุณแม่',
       priority: 'low' as const,
       isCompleted: true,
+      completedAt: DateTime.now(),
       dueDate: null,
       notes: null,
     },

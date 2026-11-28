@@ -9,6 +9,9 @@ const createSchema = schema.create({
   priority: schema.enum.optional(PRIORITIES),
   due_date: schema.date.nullableAndOptional({ format: 'yyyy-MM-dd' }),
   notes: schema.string.nullableAndOptional({}, [rules.maxLength(2000)]),
+  // Only for restoring a deleted task exactly (undo). Not more than a minute in the future.
+  created_at: schema.date.optional({ format: 'iso' }, [rules.beforeOrEqual(1, 'minute')]),
+  completed_at: schema.date.optional({ format: 'iso' }, [rules.beforeOrEqual(1, 'minute')]),
 })
 
 const updateSchema = schema.create({

@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon'
 import type { HttpContextContract } from '@ioc:Adonis/Core/HttpContext'
 import Todo from 'App/Models/Todo'
 import { reseedIfEmpty } from 'App/Services/DemoData'
@@ -29,13 +30,15 @@ export default class TodosController {
         ],
       })
     }
-    const { title, is_completed, priority, due_date, notes } = await validateCreate(ctx)
+    const { title, is_completed, priority, due_date, notes, created_at, completed_at } = await validateCreate(ctx)
     const todo = await Todo.create({
       title,
       isCompleted: is_completed,
       priority,
       dueDate: due_date,
       notes,
+      ...(created_at ? { createdAt: created_at } : {}),
+      completedAt: is_completed ? completed_at ?? DateTime.now() : null,
     })
     await todo.refresh() // pick up DB defaults
     return ctx.response.status(201).send(todo)
@@ -47,7 +50,11 @@ export default class TodosController {
     const data = await validateUpdate(ctx)
     const patch: Partial<Todo> = {}
     if (data.title !== undefined) patch.title = data.title
-    if (data.is_completed !== undefined) patch.isCompleted = data.is_completed
+    if (data.is_completed !== undefined) {
+      patch.isCompleted = data.is_completed
+      if (data.is_completed && !todo.isCompleted) patch.completedAt = DateTime.now()
+      else if (!data.is_completed && todo.isCompleted) patch.completedAt = null
+    }
     if (data.priority !== undefined) patch.priority = data.priority
     if (data.due_date !== undefined) patch.dueDate = data.due_date
     if (data.notes !== undefined) patch.notes = data.notes
