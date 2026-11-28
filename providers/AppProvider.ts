@@ -13,7 +13,11 @@ export default class AppProvider {
   }
 
   public async ready () {
-    // App is ready
+    // App is ready. A server start (including a wake from sleep) restores the demo list if empty.
+    if (this.app.environment === 'web') {
+      const { reseedIfEmpty } = await import('App/Services/DemoData')
+      await reseedIfEmpty()
+    }
   }
 
   public async shutdown () {

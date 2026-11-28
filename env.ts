@@ -29,4 +29,5 @@ export default Env.rules({
 	PG_DB_NAME: Env.schema.string(),
 	PG_SSL: Env.schema.boolean.optional(),
 	CORS_ORIGINS: Env.schema.string.optional(),
+	DEMO_RESEED: Env.schema.boolean.optional(),
 })
