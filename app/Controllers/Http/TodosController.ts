@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon'
 import type { HttpContextContract } from '@ioc:Adonis/Core/HttpContext'
 import Todo from 'App/Models/Todo'
-import { reseedIfEmpty } from 'App/Services/DemoData'
+import { refreshDemoDatesDaily, reseedIfEmpty } from 'App/Services/DemoData'
 import { validateCreate, validateUpdate } from 'App/Validators/TodoValidator'
 
 const notFound = (response: HttpContextContract['response']) =>
@@ -13,6 +13,7 @@ const findTodo = (id: string) => (/^\d+$/.test(id) ? Todo.find(Number(id)) : Pro
 
 export default class TodosController {
   public async index() {
+    await refreshDemoDatesDaily()
     return Todo.query().orderBy('created_at', 'asc').orderBy('id', 'asc')
   }
 

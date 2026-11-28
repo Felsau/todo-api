@@ -122,22 +122,35 @@ export const reseedIfEmpty = async (): Promise<boolean> => {
   }
 }
 
+const bangkokDate = (d: DateTime | null | undefined) => d?.setZone('Asia/Bangkok').toISODate() ?? null
+
 /**
  * Keeps an untouched demo list from drifting into "overdue": when every row is a demo task
  * (nobody added their own), move each demo due date back to its value relative to today.
- * Completion state and notes are left alone. Runs at server start (a wake on Render free tier).
+ * Notes and completion state are left alone. When nobody has ticked or unticked anything either,
+ * the done tasks' completion days move too, so "เสร็จ 28 พ.ย." stays in step with the dates.
  */
 export const refreshDemoDates = async (): Promise<number> => {
   if (!Env.get('DEMO_RESEED', true)) return 0
   try {
-    const fresh = new Map(demoTodos().map((t) => [t.title, t.dueDate]))
+    const fresh = new Map(demoTodos().map((t) => [t.title, t]))
     const rows = await Todo.all()
     if (rows.length === 0 || rows.some((r) => !fresh.has(r.title))) return 0
+    const untouched = rows.every((r) => fresh.get(r.title)!.isCompleted === r.isCompleted)
     let changed = 0
     for (const row of rows) {
-      const due = fresh.get(row.title) ?? null
-      if (due && row.dueDate?.toISODate() !== due.toISODate()) {
-        row.dueDate = due
+      const demo = fresh.get(row.title)!
+      let dirty = false
+      if (demo.dueDate && row.dueDate?.toISODate() !== demo.dueDate.toISODate()) {
+        row.dueDate = demo.dueDate
+        dirty = true
+      }
+      const doneAt = 'completedAt' in demo ? demo.completedAt : null
+      if (untouched && row.isCompleted && doneAt && bangkokDate(row.completedAt) !== bangkokDate(doneAt)) {
+        row.completedAt = doneAt
+        dirty = true
+      }
+      if (dirty) {
         await row.save()
         changed++
       }
@@ -147,4 +160,18 @@ export const refreshDemoDates = async (): Promise<number> => {
     Logger.error({ err: error }, 'demo date refresh failed')
     return 0
   }
+}
+
+/** The Bangkok day the demo dates were last brought up to date in this process. */
+let refreshedOn = ''
+
+/**
+ * refreshDemoDates at most once per Bangkok day. Called at server start and on GET /todos, so a
+ * server that stays awake past midnight still shows the demo list relative to the new day.
+ */
+export const refreshDemoDatesDaily = async (): Promise<number> => {
+  const day = bangkokToday().toISODate() as string
+  if (refreshedOn === day) return 0
+  refreshedOn = day
+  return refreshDemoDates()
 }
