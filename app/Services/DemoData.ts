@@ -7,9 +7,10 @@ import Todo from 'App/Models/Todo'
 const bangkokToday = () =>
   DateTime.fromISO(DateTime.now().setZone('Asia/Bangkok').toISODate() as string)
 
-/** The demo list. Due dates are relative to today in Asia/Bangkok, never hard-coded. */
+/** The demo list (12 tasks: due yesterday, today, soon, no date, and done). Due dates are relative to today in Asia/Bangkok, never hard-coded. */
 export const demoTodos = () => {
   const today = bangkokToday()
+  const now = DateTime.now()
   return [
     {
       title: 'ซื้อของเข้าบ้าน',
@@ -36,8 +37,66 @@ export const demoTodos = () => {
       title: 'โทรหาคุณแม่',
       priority: 'low' as const,
       isCompleted: true,
-      completedAt: DateTime.now(),
+      completedAt: now,
       dueDate: null,
+      notes: null,
+    },
+    {
+      title: 'จ่ายค่าไฟและค่าน้ำ',
+      priority: 'high' as const,
+      isCompleted: false,
+      dueDate: today,
+      notes: 'จ่ายผ่านแอปธนาคารก่อนสามทุ่ม',
+    },
+    {
+      title: 'ออกกำลังกาย 20 นาที',
+      priority: 'normal' as const,
+      isCompleted: true,
+      completedAt: now,
+      dueDate: today,
+      notes: null,
+    },
+    {
+      title: 'คืนหนังสือห้องสมุด',
+      priority: 'low' as const,
+      isCompleted: false,
+      dueDate: today.minus({ days: 1 }),
+      notes: null,
+    },
+    {
+      title: 'นัดหมอฟัน',
+      priority: 'normal' as const,
+      isCompleted: false,
+      dueDate: today.plus({ days: 1 }),
+      notes: 'คลินิกใกล้บ้าน 10 โมงเช้า',
+    },
+    {
+      title: 'เตรียมสไลด์ประชุมทีม',
+      priority: 'high' as const,
+      isCompleted: false,
+      dueDate: today.plus({ days: 4 }),
+      notes: 'สรุปยอดเดือนนี้และแผนเดือนหน้า',
+    },
+    {
+      title: 'ต่ออายุประกันรถ',
+      priority: 'normal' as const,
+      isCompleted: false,
+      dueDate: today.plus({ days: 10 }),
+      notes: 'เทียบราคาอย่างน้อยสองเจ้า',
+    },
+    {
+      title: 'จองตั๋วกลับบ้านช่วงปีใหม่',
+      priority: 'normal' as const,
+      isCompleted: false,
+      dueDate: null,
+      notes: null,
+    },
+    {
+      title: 'ส่งเอกสารลดหย่อนภาษีให้ฝ่ายบุคคล',
+      priority: 'high' as const,
+      isCompleted: true,
+      completedAt: now.minus({ days: 3 }),
+      dueDate: today.minus({ days: 3 }),
       notes: null,
     },
   ]
